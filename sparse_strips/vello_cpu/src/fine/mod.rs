@@ -1105,12 +1105,12 @@ pub(crate) struct FineRenderParams {
 ///
 /// Note: Some painters may only efficiently support one numeric type. The implementation
 /// may convert between types as needed.
-pub trait Painter {
+pub trait Painter: Sized {
     /// Paint pixel data into a u8 buffer (values in 0-255 range).
-    fn paint_u8(&mut self, buf: &mut [u8]);
+    fn paint_u8(self, buf: &mut [u8]);
 
     /// Paint pixel data into an f32 buffer (values in 0.0-1.0 range).
-    fn paint_f32(&mut self, buf: &mut [f32]);
+    fn paint_f32(self, buf: &mut [f32]);
 }
 
 /// Extension trait for creating position vectors for gradient and image sampling.
@@ -1292,7 +1292,7 @@ mod macros {
     macro_rules! f32x16_painter {
         ($type_path:ty, $painter:ident, $positions:expr) => {
             impl<S: Simd> crate::fine::Painter for $type_path {
-                fn paint_u8(&mut self, buf: &mut [u8]) {
+                fn paint_u8(self, buf: &mut [u8]) {
                     use crate::fine::NumericVec;
                     use vello_common::fearless_simd::*;
 
@@ -1312,7 +1312,7 @@ mod macros {
                     )
                 }
 
-                fn paint_f32(&mut self, buf: &mut [f32]) {
+                fn paint_f32(self, buf: &mut [f32]) {
                     let $painter = self;
                     $painter.simd.vectorize(
                         #[inline(always)]
@@ -1338,7 +1338,7 @@ mod macros {
     macro_rules! u8x16_painter {
         ($type_path:ty, $painter:ident, $positions:expr) => {
             impl<S: Simd> crate::fine::Painter for $type_path {
-                fn paint_u8(&mut self, buf: &mut [u8]) {
+                fn paint_u8(self, buf: &mut [u8]) {
                     let $painter = self;
                     $painter.simd.vectorize(
                         #[inline(always)]
@@ -1354,7 +1354,7 @@ mod macros {
                     )
                 }
 
-                fn paint_f32(&mut self, buf: &mut [f32]) {
+                fn paint_f32(self, buf: &mut [f32]) {
                     use crate::fine::NumericVec;
                     use vello_common::fearless_simd::*;
 

@@ -93,7 +93,7 @@ impl WebGlRenderer {
         canvas.set_width(u32::from(width));
         canvas.set_height(u32::from(height));
 
-        let mut renderer = Self::new_with(
+        let renderer = Self::new_with(
             &canvas,
             RenderSettings {
                 atlas_config: PROBE_ATLAS_CONFIG,
@@ -103,7 +103,7 @@ impl WebGlRenderer {
         renderer.probe_inner().map_err(WebGlProbeError::Render)
     }
 
-    fn probe_inner(&mut self) -> Result<WebGlPendingProbe, RenderError> {
+    fn probe_inner(mut self) -> Result<WebGlPendingProbe, RenderError> {
         let (width, height) = vello_common::probe::canvas_size();
         let render_size = RenderSize {
             width: u32::from(width),
@@ -129,8 +129,8 @@ impl WebGlRenderer {
         let mut probe_image_cache = ImageCache::new_with_config(PROBE_ATLAS_CONFIG);
 
         let probe_image = Arc::new(vello_common::probe::probe_image_pixmap());
-        // Note: No need to destroy the image explicitly in the end, because we discard the image
-        // cache anyway.
+        // Note: No need to destroy the image explicitly in the end because the probe renderer
+        // and its resources are discarded afterwards.
         let probe_image_id =
             self.upload_image_with(&mut probe_image_cache, &probe_image, IMAGE_PADDING);
         let mut scene = Scene::new(width, height);

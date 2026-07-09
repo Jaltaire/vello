@@ -27,6 +27,8 @@ const PROBE_ATLAS_CONFIG: AtlasConfig = AtlasConfig {
     // The probe's filter layer requires three 268x32 allocations, which must be spread
     // out onto two different atlas textures.
     // We add some additional padding for additional safety.
+    // TODO: Once we remove coarse rasterization and filter layers aren't wide-tile aligned
+    // anymore, this can be reduced.
     atlas_size: (280, 80),
     max_atlases: 2,
     auto_grow: true,

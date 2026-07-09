@@ -104,22 +104,6 @@ impl WebGlRenderer {
     }
 
     fn probe_inner(&mut self) -> Result<WebGlPendingProbe, RenderError> {
-        // IMPORTANT NOTE: When making any changes to the probe, make sure to
-        // unignore and rerun the "webgl_probe_succeeds" test locally.
-
-        let _state_guard = WebGlStateGuard::with_config(
-            &self.gl,
-            WebGlStateConfig {
-                framebuffer: true,
-                active_texture: true,
-                texture_2d: true,
-                texture_2d_array: true,
-                pixel_pack_buffer: true,
-                viewport: true,
-                ..Default::default()
-            },
-        );
-
         let (width, height) = vello_common::probe::canvas_size();
         let render_size = RenderSize {
             width: u32::from(width),

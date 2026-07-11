@@ -54,10 +54,10 @@ pub(crate) fn full_shaders(
     use BindType::*;
 
     let mut force_gpu = false;
-    let force_gpu_from: Option<&str> = None;
-    // Uncomment this to force use of GPU shaders from the specified shader and later even
-    // if `engine.use_cpu` is specified.
-    //let force_gpu_from = Some("binning");
+    // Force use of GPU shaders from the named shader onward (even if `engine.use_cpu`
+    // is set) so a single stage cluster can be moved back to the GPU for bisection.
+    let force_gpu_env = std::env::var("VELLO_FORCE_GPU_FROM").ok();
+    let force_gpu_from: Option<&str> = force_gpu_env.as_deref();
 
     #[cfg(feature = "hot_reload")]
     let mut shaders = vello_shaders::compile::ShaderInfo::from_default()?;

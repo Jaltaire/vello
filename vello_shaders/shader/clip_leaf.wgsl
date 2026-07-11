@@ -98,7 +98,9 @@ fn main(
         sh_bic[local_id.x] = bic;
     }
     workgroupBarrier();
-    let stack_size = sh_bic[0].b;
+    // A plain broadcast load of a workgroup-shared value miscompiles on some Metal
+    // drivers (e.g. the Apple A11); `workgroupUniformLoad` is the safe form.
+    let stack_size = workgroupUniformLoad(&sh_bic[0].b);
     // TODO: if stack depth > WG_SIZE desired, scan here
 
     // binary search in stack

@@ -188,7 +188,9 @@ fn main(
     let tile_x = local_id.x % N_TILE_X;
     let tile_y = local_id.x / N_TILE_X;
     let this_tile_ix = (bin_tile_y + tile_y) * config.width_in_tiles + bin_tile_x + tile_x;
-    cmd_offset = this_tile_ix * PTCL_INITIAL_ALLOC;
+    // Off-screen tiles in edge bins produce a `this_tile_ix` past the ptcl buffer; the
+    // Apple A11 traps such out-of-bounds writes, so clamp into range (their ptcl is unused).
+    cmd_offset = min(this_tile_ix * PTCL_INITIAL_ALLOC, arrayLength(&ptcl) - PTCL_INITIAL_ALLOC);
     cmd_limit = cmd_offset + (PTCL_INITIAL_ALLOC - PTCL_HEADROOM);
 
     // clip state
@@ -219,7 +221,7 @@ fn main(
                 var count = 0u;
                 if partition_ix + local_id.x < n_partitions {
                     let in_ix = (partition_ix + local_id.x) * N_TILE + bin_ix;
-                    let bin_header = bin_headers[in_ix];
+                    let bin_header = bin_headers[min(in_ix, arrayLength(&bin_headers) - 1u)];
                     count = bin_header.element_count;
                     sh_part_offsets[local_id.x] = bin_header.chunk_offset;
                 }
@@ -248,7 +250,9 @@ fn main(
                 }
                 ix -= select(part_start_ix, sh_part_count[part_ix - 1u], part_ix > 0u);
                 let offset = config.bin_data_start + sh_part_offsets[part_ix];
-                sh_drawobj_ix[local_id.x] = info_bin_data[offset + ix];
+                // The Apple A11 traps out-of-bounds device reads that other GPUs tolerate;
+                // clamp every computed storage index in this stage to its buffer length.
+                sh_drawobj_ix[local_id.x] = info_bin_data[min(offset + ix, arrayLength(&info_bin_data) - 1u)];
             }
             wr_ix = min(rd_ix + N_TILE, ready_ix);
             if wr_ix - rd_ix >= N_TILE || (wr_ix >= ready_ix && partition_ix >= n_partitions) {
@@ -260,14 +264,14 @@ fn main(
         var tag = DRAWTAG_NOP;
         var drawobj_ix: u32;
         if local_id.x + rd_ix < wr_ix {
-            drawobj_ix = sh_drawobj_ix[local_id.x];
+            drawobj_ix = min(sh_drawobj_ix[local_id.x], config.n_drawobj - 1u);
             tag = scene[config.drawtag_base + drawobj_ix];
         }
 
         var tile_count = 0u;
         // I think this predicate is the same as the last, maybe they can be combined
         if tag != DRAWTAG_NOP {
-            let path_ix = draw_monoids[drawobj_ix].path_ix;
+            let path_ix = min(draw_monoids[drawobj_ix].path_ix, arrayLength(&paths) - 1u);
             let path = paths[path_ix];
             let stride = path.bbox.z - path.bbox.x;
             sh_tile_stride[local_id.x] = stride;
@@ -308,14 +312,14 @@ fn main(
                     el_ix = probe;
                 }
             }
-            drawobj_ix = sh_drawobj_ix[el_ix];
+            drawobj_ix = min(sh_drawobj_ix[el_ix], config.n_drawobj - 1u);
             tag = scene[config.drawtag_base + drawobj_ix];
             let seq_ix = ix - select(0u, sh_tile_count[el_ix - 1u], el_ix > 0u);
             let width = sh_tile_width[el_ix];
             let x0y0 = sh_tile_x0y0[el_ix];
             let x = (x0y0 & 0xffffu) + seq_ix % width;
             let y = (x0y0 >> 16u) + seq_ix / width;
-            let tile_ix = sh_tile_base[el_ix] + sh_tile_stride[el_ix] * y + x;
+            let tile_ix = min(sh_tile_base[el_ix] + sh_tile_stride[el_ix] * y + x, arrayLength(&tiles) - 1u);
             let tile = tiles[tile_ix];
             let is_clip = (tag & 1u) != 0u;
             var is_blend = false;
@@ -364,7 +368,7 @@ fn main(
             }
 
             let el_ix = slice_ix * 32u + firstTrailingBit(bitmap);
-            drawobj_ix = sh_drawobj_ix[el_ix];
+            drawobj_ix = min(sh_drawobj_ix[el_ix], config.n_drawobj - 1u);
             // clear LSB of bitmap, using bit magic
             bitmap &= bitmap - 1u;
             let drawtag = scene[config.drawtag_base + drawobj_ix];
@@ -373,7 +377,7 @@ fn main(
             let di = dm.info_offset;
             let draw_flags = info_bin_data[di];
             if clip_zero_depth == 0u {
-                let tile_ix = sh_tile_base[el_ix] + sh_tile_stride[el_ix] * tile_y + tile_x;
+                let tile_ix = min(sh_tile_base[el_ix] + sh_tile_stride[el_ix] * tile_y + tile_x, arrayLength(&tiles) - 1u);
                 let tile = tiles[tile_ix];
                 switch drawtag {
                     case DRAWTAG_FILL_COLOR: {

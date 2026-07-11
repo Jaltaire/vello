@@ -45,7 +45,9 @@ fn main(
         reduced[wg_id.x] = bic;
     }
     workgroupBarrier();
-    let size = sh_bic[0].b;
+    // Broadcasting a workgroup-shared value with a plain load miscompiles on some
+    // Metal drivers (e.g. the Apple A11); `workgroupUniformLoad` is the safe form.
+    let size = workgroupUniformLoad(&sh_bic[0].b);
     bic = Bic();
     if local_id.x + 1u < WG_SIZE {
         bic = sh_bic[local_id.x + 1u];

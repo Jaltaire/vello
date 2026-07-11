@@ -72,7 +72,13 @@ fn main(
     // Two barriers can be eliminated if we use separate shared arrays
     // for prefix and intra-workgroup prefix sum.
     workgroupBarrier();
-    var prefix = sh_scratch[0];
+    // A plain broadcast load of a workgroup-shared value miscompiles on some Metal
+    // drivers (e.g. the Apple A11); read each field through `workgroupUniformLoad`.
+    var prefix: DrawMonoid;
+    prefix.path_ix = workgroupUniformLoad(&sh_scratch[0].path_ix);
+    prefix.clip_ix = workgroupUniformLoad(&sh_scratch[0].clip_ix);
+    prefix.scene_offset = workgroupUniformLoad(&sh_scratch[0].scene_offset);
+    prefix.info_offset = workgroupUniformLoad(&sh_scratch[0].info_offset);
 
     // This is the same division of work as draw_reduce.
     let num_blocks_total = (config.n_drawobj + WG_SIZE - 1u) / WG_SIZE;
@@ -284,7 +290,14 @@ fn main(
         }
         block_start += WG_SIZE;
         // break here on end to save monoid aggregation?
-        prefix = combine_draw_monoid(prefix, sh_scratch[WG_SIZE - 1u]);
+        // A plain broadcast load of a workgroup-shared value miscompiles on some
+        // Metal drivers (e.g. the Apple A11); read each field through `workgroupUniformLoad`.
+        var block_total: DrawMonoid;
+        block_total.path_ix = workgroupUniformLoad(&sh_scratch[WG_SIZE - 1u].path_ix);
+        block_total.clip_ix = workgroupUniformLoad(&sh_scratch[WG_SIZE - 1u].clip_ix);
+        block_total.scene_offset = workgroupUniformLoad(&sh_scratch[WG_SIZE - 1u].scene_offset);
+        block_total.info_offset = workgroupUniformLoad(&sh_scratch[WG_SIZE - 1u].info_offset);
+        prefix = combine_draw_monoid(prefix, block_total);
     }
 }
 

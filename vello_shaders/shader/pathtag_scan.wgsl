@@ -64,7 +64,14 @@ fn main(
     workgroupBarrier();
     // prefix up to this workgroup
 #ifdef small
-    var tm = sh_parent[0];
+    // A plain broadcast load of a workgroup-shared value miscompiles on some Metal
+    // drivers (e.g. the Apple A11); read each field through `workgroupUniformLoad`.
+    var tm: TagMonoid;
+    tm.trans_ix = workgroupUniformLoad(&sh_parent[0].trans_ix);
+    tm.pathseg_ix = workgroupUniformLoad(&sh_parent[0].pathseg_ix);
+    tm.pathseg_offset = workgroupUniformLoad(&sh_parent[0].pathseg_offset);
+    tm.style_ix = workgroupUniformLoad(&sh_parent[0].style_ix);
+    tm.path_ix = workgroupUniformLoad(&sh_parent[0].path_ix);
 #else
     var tm = reduced[wg_id.x];
 #endif
